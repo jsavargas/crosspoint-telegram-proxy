@@ -5,16 +5,18 @@ export default async function handler(req, res) {
   function getHeader(headers, name) {
     const key = name.toLowerCase();
     if (!headers) return '';
-    for (const k of Object.keys(headers)) if (k.toLowerCase() === key) return headers[k];
+    // Usar headers como objeto plano; some sobre keys
+    for (const k of Object.keys(headers || {})) {
+      if (k.toLowerCase() === key) return headers[k];
+    }
     return '';
   }
 
   // 1) Método Telegram: Vercel [....path] deja el segmento en req.params.path o req.query.path
   let method = '';
   if (req.query && req.query.path && typeof req.query.path === 'string') method = req.query.path.trim();
-  if (!method && req.params && req.params.path && typeof req.params.path === 'string') method = req.params.path.trim();
+  if (!method && req.params && req.params.path && typeof req.params.path === 'string') method = String(req.params.path).trim();
   if (!method) {
-    // Fallback: intentar desde req.url (ruta /api/tg/<método>?...)
     try {
       const u = new URL(req.url, 'http://localhost');
       const m = /\/api\/tg\/([A-Za-z0-9_]+)/.exec(u.pathname);
