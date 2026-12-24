@@ -1,4 +1,3 @@
-// Vercel handler: export default async function handler(req, res) { ... }
 export default async function handler(req, res) {
   const TELEGRAM_ORIGIN = 'https://api.telegram.org';
   const MAX_RESPONSE_CHARS = 60000;
@@ -24,7 +23,7 @@ export default async function handler(req, res) {
   if (!method) method = 'getMe';
   if (!/^[A-Za-z0-9_]{1,40}$/.test(method)) method = 'getMe';
 
-  // 2) Token: 1) ?bot_token, 2) body JSON {bot_token}, 3) BOT_TOKEN en Vercel env
+  // 2) Token: 1) ?bot_token en query, 2) body JSON {bot_token}, 3) BOT_TOKEN en Vercel env
   let token = '';
   if (req.query && req.query.bot_token) token = String(req.query.bot_token).trim();
   if (!token && req.method === 'POST' && req.body && typeof req.body === 'object' && 'bot_token' in req.body) token = String(req.body.bot_token).trim();
@@ -35,13 +34,25 @@ export default async function handler(req, res) {
     return;
   }
 
-  // 3) Reenvío a Telegram (siempre con el token en la URL)
+  // 3) Body: usar el body entrante si es POST, sino vacío
+  let outboundBody = Buffer.alloc(0);
+  let outboundType = 'application/json';
+  if (req.method === 'POST') {
+    if (req.body && typeof req.body === 'object') {
+      outboundBody = Buffer.from(JSON.stringify(req.body));
+      outboundType = req.get('Content-Type') || 'application/json';
+    } else {
+      outboundBody = Buffer.from(JSON.stringify(req.query || {}));
+    }
+  }
+
+  // 4) Reenvío a Telegram (siempre con el token en la URL)
   try {
     const upUrl = `${TELEGRAM_ORIGIN}/bot${token}/${method}`;
     const upstream = await fetch(upUrl, {
       method: req.method,
-      headers: { 'Content-Type': 'application/json' },
-      body: req.method === 'POST' ? JSON.stringify({}) : undefined
+      headers: { 'Content-Type': outboundType },
+      body: outboundBody
     });
     const rawText = await upstream.text();
     const safeText = rawText.length > MAX_RESPONSE_CHARS ? rawText.slice(0, MAX_RESPONSE_CHARS) : rawText;
