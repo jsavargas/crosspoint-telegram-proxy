@@ -1,6 +1,12 @@
-// Proxy mínimo hacia la Bot API de Telegram.
-// Vercel [....path] deja el segmento POST/GET en req.params.path.
-// El token viaja en el body JSON {bot_token} o en req.query.bot_token.
+// Proxy genérico y sin estado hacia la Bot API de Telegram.
+// El firmware 2.0.0 del Xteink completa TLS con *.vercel.app pero no con los
+// certificados GoDaddy de api.telegram.org. Este wrapper reenvía cada petición
+// a api.telegram.org usando el token que cada usuario envía en el cuerpo del POST
+// (o BOT_TOKEN de Vercel). No almacena nada.
+//
+// Rutas: /api/tg/sendMessage, /api/tg/sendDocument, /api/tg/getMe, etc.
+// El token puede venir en: req.query.bot_token, body JSON {bot_token}, o BOT_TOKEN en Vercel.
+// El método Telegram se deriva desde el path de la URL (/api/tg/<método>) o usa getMe por defecto.
 
 const TELEGRAM_ORIGIN = 'https://api.telegram.org';
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
@@ -13,16 +19,12 @@ function getHeader(headers, name) {
   return '';
 }
 
-// Método Telegram: usamos req.params.path (Vercel catch-all [ ...path ])
+// --- Resolve method from URL path ---
+// Vercel [....path] deja el segmento después de /api/tg/ en req.query.path o req.params.path.
+// Probamos los tresOrden: query.path > params.path > URL pathname
 let method = '';
-if (req.params && req.params.path && typeof req.params.path === 'string') {
-  method = String(req.params.path).trim();
-}
-// Fallback: intentar desde req.query.path
-if (!method && req.query && req.query.path && typeof req.query.path === 'string') {
-  method = String(req.query.path).trim();
-}
-// Fallback final: intentar desde req.url
+if (req.query && req.query.path && typeof req.query.path === 'string') method = req.query.path.trim();
+if (!method && req.params && req.params.path && typeof req.params.path === 'string') method = req.params.path.trim();
 if (!method) {
   try {
     const u = new URL(req.url, 'http://localhost');
@@ -33,10 +35,13 @@ if (!method) {
 if (!method) method = 'getMe';
 if (!/^[A-Za-z0-9_]{1,40}$/.test(method)) method = 'getMe';
 
-// Token: 1) req.query.bot_token, 2) body JSON {bot_token}, 3) BOT_TOKEN en entorno
+// --- Resolve token ---
 let token = '';
+// 1) req.query.bot_token
 if (req.query && req.query.bot_token) token = String(req.query.bot_token).trim();
-else if (req.method === 'POST' && req.body && typeof req.body === 'object' && 'bot_token' in req.body) token = String(req.body.bot_token).trim();
+// 2) body JSON {bot_token}
+if (!token && req.method === 'POST' && req.body && typeof req.body === 'object' && 'bot_token' in req.body) token = String(req.body.bot_token).trim();
+// 3) BOT_TOKEN en Vercel env vars
 if (!token) token = (process.env.BOT_TOKEN || '').trim();
 
 if (!token) {
@@ -44,6 +49,7 @@ if (!token) {
   return;
 }
 
+// --- Reenvío a Telegram ---
 try {
   const upstream = await fetch(`${TELEGRAM_ORIGIN}/bot${method}`, {
     method: req.method,
@@ -57,5 +63,5 @@ try {
   res.setHeader('Cache-Control', 'no-store');
   res.send(safeText);
 } catch (e) {
-  res.status(502).json({ ok: false, description: 'Telegram error' });
+  res.status(502).json({ ok: false, description: 'Telegram upstream error' });
 }
