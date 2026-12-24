@@ -1,4 +1,3 @@
-// Vercel handler: export default async function handler(req, res) { ... }
 export default async function handler(req, res) {
   const TELEGRAM_ORIGIN = 'https://api.telegram.org';
   const MAX_RESPONSE_CHARS = 60000;
@@ -27,8 +26,11 @@ export default async function handler(req, res) {
     return;
   }
 
+  // Construye la URL completa con el token: /bot<TOKEN>/<MÉTODO>
+  const upUrl = `${TELEGRAM_ORIGIN}/bot${token}/${method}`;
+
   try {
-    const upstream = await fetch(`${TELEGRAM_ORIGIN}/bot${method}`, {
+    const upstream = await fetch(upUrl, {
       method: req.method,
       headers: { 'Content-Type': 'application/json' },
       body: req.method === 'POST' ? JSON.stringify({}) : undefined
