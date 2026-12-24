@@ -9,11 +9,12 @@ export default async function handler(req, res) {
     return '';
   }
 
-  // 1) Método Telegram: desde ?path=<método>, req.params.path o el segmento de URL
+  // 1) Método Telegram: Vercel [....path] deja el segmento en req.params.path o req.query.path
   let method = '';
-  if (req.query && req.query.path) method = String(req.query.path).trim();
-  if (!method && req.params && req.params.path && typeof req.params.path === 'string') method = String(req.params.path).trim();
+  if (req.query && req.query.path && typeof req.query.path === 'string') method = req.query.path.trim();
+  if (!method && req.params && req.params.path && typeof req.params.path === 'string') method = req.params.path.trim();
   if (!method) {
+    // Fallback: intentar desde req.url (ruta /api/tg/<método>?...)
     try {
       const u = new URL(req.url, 'http://localhost');
       const m = /\/api\/tg\/([A-Za-z0-9_]+)/.exec(u.pathname);
@@ -34,16 +35,10 @@ export default async function handler(req, res) {
     return;
   }
 
-  // 3) Body: usar el body entrante si es POST, sino vacío
+  // 3) Body JSON: enviar lo que venga en el body, o {} si viene vacío
   let outboundBody = Buffer.alloc(0);
-  let outboundType = 'application/json';
-  if (req.method === 'POST') {
-    if (req.body && typeof req.body === 'object') {
-      outboundBody = Buffer.from(JSON.stringify(req.body));
-      outboundType = req.get('Content-Type') || 'application/json';
-    } else {
-      outboundBody = Buffer.from(JSON.stringify(req.query || {}));
-    }
+  if (req.method === 'POST' && req.body && typeof req.body === 'object') {
+    outboundBody = Buffer.from(JSON.stringify(req.body));
   }
 
   // 4) Reenvío a Telegram (siempre con el token en la URL)
@@ -51,7 +46,7 @@ export default async function handler(req, res) {
     const upUrl = `${TELEGRAM_ORIGIN}/bot${token}/${method}`;
     const upstream = await fetch(upUrl, {
       method: req.method,
-      headers: { 'Content-Type': outboundType },
+      headers: { 'Content-Type': 'application/json' },
       body: outboundBody
     });
     const rawText = await upstream.text();
