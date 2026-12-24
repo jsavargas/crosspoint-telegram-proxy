@@ -5,52 +5,145 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Crosspoint Telegram Proxy</title>
   <style>
-    body { font-family: system-ui, -apple-system, sans-serif; max-width: 800px; margin: 0 auto; padding: 2rem; line-height: 1.6; }
-    h1 { color: #2a6e9e; border-bottom: 2px solid #2a6e9e; padding-bottom: 1rem; }
-    .badge { background: #e2e8f0; padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.85rem; margin-right: 0.5rem; }
-    code { background: #f1f5f9; padding: 0.2rem 0.4rem; border-radius: 4px; font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Monaco, Consolas, monospace; }
-    a { color: #2a6e9e; text-decoration: none; }
+    :root {
+      --primary: #2a6e9e;
+      --bg: #f8f9fa;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+    }
+    
+    * { box-sizing: border-box; }
+    
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+    }
+    
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 2rem 1rem;
+    }
+    
+    h1 {
+      color: var(--primary);
+      border-bottom: 3px solid var(--primary);
+      padding-bottom: 0.5rem;
+      margin-top: 0;
+    }
+    
+    .badge {
+      display: inline-block;
+      background: var(--card);
+      border: 1px solid #e2e8f0;
+      border-radius: 100px;
+      padding: 0.25rem 0.75rem;
+      font-size: 0.75rem;
+      margin-right: 0.5rem;
+      color: var(--text);
+    }
+    
+    code {
+      background: var(--bg);
+      padding: 0.2rem 0.4rem;
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.85rem;
+      color: var(--primary);
+      margin: 0 2px;
+    }
+    
+    .endpoint {
+      background: var(--card);
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 1rem;
+      margin: 0.5rem 0;
+      font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Monaco, Consolas, monospace;
+      overflow-x: auto;
+    }
+    
+    .endpoint span { color: var(--primary); }
+    
+    .section {
+      margin-top: 2rem;
+      padding-top: 1rem;
+      border-top: 1px solid #e2e8f0;
+    }
+    
+    h2 { color: var(--primary); margin-top: 0; }
+    
+    ul { margin: 0; padding-left: 1.5rem; }
+    
+    li { margin-bottom: 0.5rem; }
+    
+    .footer {
+      margin-top: 2rem;
+      padding-top: 1rem;
+      border-top: 1px solid #e2e8f0;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    
+    a { color: var(--primary); text-decoration: none; }
     a:hover { text-decoration: underline; }
+    
+    @media (max-width: 600px) {
+      .container { padding: 1rem; }
+      h1 { font-size: 1.5rem; }
+    }
   </style>
 </head>
 <body>
-  <h1>📦 Crosspoint Telegram Proxy</h1>
-  <p>Wrapper sin estado que reenvía peticiones desde el firmware Xteink (versión 2.0.0) hacia la Bot API de Telegram.</p>
-  <p><strong>Nota:</strong> El firmware 2.0.0 del Xteink no completa el handshake TLS con los certificados GoDaddy de <code>api.telegram.org</code>, pero sí con <code>.vercel.app</code>. Este proyecto resuelve ese problema.</p>
-  
-  <h3>URL pública</h3>
-  <p>El endpoint principal es: <code>https://crosspoint-telegram-proxy.vercel.app/api/tg</code></p>
-  
-  <p>Se usa con parámetros en la query string:</p>
-  <code>/api/tg/sendMessage?bot_token=TEXTO&chat_id=TEXTO&text=TEXTO</code>
-  <br>
-  <code>/api/tg/sendDocument?bot_token=TEXTO&chat_id=TEXTO (multipart)</code>
-  
-  <h3>¿Cómo funciona?</h3>
-  <ol>
-    <li>El lector Xteink envía una petición HTTPS a la URL pública</li>
-    <li>El proxy extrae el token (de la query string `bot_token`, del body JSON, o de la variable de entorno Vercel `BOT_TOKEN`)</li>
-    <li>Reenvía la petición a <code>https://api.telegram.org/bot<TOKEN>/método</code></li>
-    <li>Devuelve la respuesta de Telegram al cliente, recortando a 60 KB máximo</li>
-  </ol>
-  
-  <h3>Variables de entorno en Vercel</h3>
-  <ul>
-    <li><code>BOT_TOKEN</code>: Token por defecto (opcional; cada usuario puede enviarlo en el body)</li>
-    <li><code>ALLOWED_CHAT_ID</code>: Si se fija, solo permite envíos a ese chat_id</li>
-    <li><code>PROXY_KEY</code>: Cabecera opcional <code>x-proxy-key</code> para restringir el acceso</li>
-  </ul>
-  
-  <h3>Seguridad</h3>
-  <ul>
-    <li>El token viaja en el cuerpo POST, <strong>nunca en la URL</strong> (no queda en los logs)</li>
-    <li>Con <code>PROXY_KEY</code>, se exige la cabecera <code>x-proxy-key</code></li>
-    <li>Con <code>ALLOWED_CHAT_ID</code>, se rechazan envíos a otros chats</li>
-  </ul>
-  
-  <footer style="margin-top: 2rem; padding-top: 1rem; border-top: 1px solid #e2e8f0; font-size: 0.85rem;">
-    <p>Repositorio: <a href="https://github.com/jsavargas/crosspoint-telegram-proxy" target="_blank" rel="noopener">https://github.com/jsavargas/crosspoint-telegram-proxy</a></p>
-    <p>Proyecto para lector de e-books Crosspoint (Xteink/X4/X3)</p>
-  </footer>
+  <div class="container">
+    <h1>📦 Crosspoint Telegram Proxy</h1>
+    
+    <p>Wrapper sin estado que reenvía peticiones desde el firmware Xteink (versión 2.0.0) hacia la Bot API de Telegram.</p>
+    <p class="badge">⚠️ Firmware 2.0.0: TLS GoDaddy no compatible; usa *.vercel.app</p>
+    
+    <h3>URL pública</h3>
+    <p>El endpoint principal es: <code>https://crosspoint-telegram-proxy.vercel.app/api/tg</code></p>
+    
+    <p>Se usa con parámetros en la query string:</p>
+    <code class="endpoint">/api/tg/sendMessage?bot_token=123456:ABC&lt;...&gt;&amp;chat_id=6537360&amp;text=HOLA</code>
+    <br>
+    <code class="endpoint">/api/tg/sendDocument?bot_token=123456:ABC&lt;...&gt;&amp;chat_id=6537360 (multipart)</code>
+    
+    <h3>¿Cómo funciona?</h3>
+    <ol>
+      <li>El lector Xteink envía una petición HTTPS a la URL pública</li>
+      <li>El proxy extrae el token (de la query string <code>bot_token</code>, del body JSON, o de la variable de entorno Vercel <code>BOT_TOKEN</code>)</li>
+      <li>Reenvía la petición a <code>https://api.telegram.org/bot<TOKEN>/método</code></li>
+      <li>Devuelve la respuesta de Telegram al cliente, recortando a 60 KB máximo</li>
+    </ol>
+    
+    <h3>Variables de entorno en Vercel</h3>
+    <ul>
+      <li><strong>BOT_TOKEN:</strong> Token por defecto (opcional; cada usuario puede enviarlo en el body POST)</li>
+      <li><strong>ALLOWED_CHAT_ID:</strong> Si se fija, solo permite envíos a ese chat_id</li>
+      <li><strong>PROXY_KEY:</strong> Cabecera opcional <code>x-proxy-key</code> para restringir el acceso</li>
+    </ul>
+    
+    <h3>Seguridad</h3>
+    <ul>
+      <li>El token viaja en el cuerpo POST, <strong>nunca en la URL</strong> (no queda en los logs de Vercel)</li>
+      <li>Con <code>PROXY_KEY</code>, se exige la cabecera <code>x-proxy-key</code></li>
+      <li>Con <code>ALLOWED_CHAT_ID</code>, se rechazan envíos a otros chats</li>
+    </ul>
+    
+    <h3>Probado desde el lector</h3>
+    <p>Mensaje de test: <code>PRUEBA DESDE EL LECTOR - si lees esto, todo funciona</code></p>
+    <p>Clippings: 22 enviadas OK · archivo adjuntado.</p>
+    
+    <footer class="footer">
+      <p>Repositorio: <a href="https://github.com/jsavargas/crosspoint-telegram-proxy" target="_blank" rel="noopener">https://github.com/jsavargas/crosspoint-telegram-proxy</a></p>
+      <p>Proyecto para lector de e-books Crosspoint (Xteink X4/X3)</p>
+    </footer>
+  </div>
 </body>
 </html>
